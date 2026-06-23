@@ -5,384 +5,853 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>设计四部 · AI 提示词工程库</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
-    background: #0e0e12;
-    color: #e8e8f0;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-  }
-  .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px 60px; }
-  
-  /* Header */
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding-bottom: 28px; border-bottom: 1px solid #2a2a3a; margin-bottom: 32px; flex-wrap: wrap; gap: 12px;
-  }
-  .logo h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
-  .logo p { font-size: 13px; color: #9898b0; margin-top: 4px; }
-  .badge { font-size: 12px; padding: 4px 14px; border-radius: 20px; background: rgba(108,92,231,0.15); color: #6c5ce7; border: 1px solid rgba(108,92,231,0.25); }
-  
-  /* Stats */
-  .stats { display: flex; gap: 20px; margin-bottom: 32px; flex-wrap: wrap; }
-  .stat-card {
-    background: #16161d; border: 1px solid #2a2a3a; border-radius: 10px;
-    padding: 16px 20px; flex: 1; min-width: 120px; text-align: center;
-  }
-  .stat-card .num { font-size: 28px; font-weight: 700; color: #6c5ce7; }
-  .stat-card .label { font-size: 12px; color: #686880; margin-top: 4px; }
-  
-  /* Categories */
-  .cat-card {
-    background: #16161d; border: 1px solid #2a2a3a; border-radius: 12px;
-    margin-bottom: 20px; overflow: hidden;
-  }
-  .cat-header {
-    padding: 16px 20px; display: flex; align-items: center; gap: 12px;
-    border-bottom: 1px solid #2a2a3a; cursor: pointer; user-select: none;
-    transition: background .15s;
-  }
-  .cat-header:hover { background: rgba(108,92,231,0.04); }
-  .cat-header .icon { font-size: 24px; }
-  .cat-header .cat-name { font-size: 16px; font-weight: 600; }
-  .cat-header .cat-count { font-size: 12px; color: #686880; margin-left: auto; }
-  .cat-header .arrow { transition: transform .2s; color: #686880; }
-  .cat-header .arrow.open { transform: rotate(180deg); }
-  .cat-desc { font-size: 12px; color: #686880; margin-top: 2px; }
-  
-  .cat-body { padding: 12px 20px; }
-  .cat-body.collapsed { display: none; }
-  
-  /* Prompt list */
-  .prompt-item {
-    display: flex; align-items: center; gap: 12px;
-    padding: 12px; border-radius: 8px;
-    transition: background .12s; cursor: pointer;
-  }
-  .prompt-item:hover { background: rgba(108,92,231,0.06); }
-  .prompt-item .info { flex: 1; min-width: 0; }
-  .prompt-item .title { font-size: 14px; font-weight: 500; color: #e8e8f0; }
-  .prompt-item .desc { font-size: 12px; color: #686880; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .prompt-item .meta { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
-  .prompt-item .tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #1e1e28; color: #9898b0; border: 1px solid #2a2a3a; }
-  .no-prompts { text-align: center; padding: 32px; color: #686880; font-size: 14px; }
-  .no-prompts .emoji { font-size: 32px; display: block; margin-bottom: 10px; }
-  
-  /* Toolbar */
-  .toolbar { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
-  .search-box {
-    flex: 1; min-width: 200px; padding: 10px 14px;
-    background: #1e1e28; border: 1px solid #2a2a3a; border-radius: 8px;
-    color: #e8e8f0; font-size: 14px; outline: none;
-  }
-  .search-box:focus { border-color: #6c5ce7; box-shadow: 0 0 0 3px rgba(108,92,231,0.15); }
-  .filter-btn {
-    padding: 8px 16px; border-radius: 8px; font-size: 13px;
-    background: #1e1e28; border: 1px solid #2a2a3a; color: #9898b0;
-    cursor: pointer; transition: all .12s;
-  }
-  .filter-btn:hover { border-color: #686880; color: #e8e8f0; }
-  .filter-btn.active { background: rgba(108,92,231,0.12); border-color: rgba(108,92,231,0.3); color: #6c5ce7; }
-  
-  /* Footer */
-  footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #2a2a3a; text-align: center; font-size: 12px; color: #585870; }
-  footer a { color: #6c5ce7; text-decoration: none; }
-  
-  /* Prompt detail modal */
-  .modal-overlay {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
-    z-index: 100; align-items: center; justify-content: center; padding: 20px;
-    backdrop-filter: blur(4px);
-  }
-  .modal-overlay.show { display: flex; }
-  .modal {
-    background: #16161d; border: 1px solid #2a2a3a; border-radius: 14px;
-    max-width: 720px; width: 100%; max-height: 80vh; overflow-y: auto;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-  }
-  .modal-header {
-    padding: 16px 20px; border-bottom: 1px solid #2a2a3a;
-    display: flex; align-items: center; justify-content: space-between;
-    position: sticky; top: 0; background: #16161d; z-index: 1;
-  }
-  .modal-header h2 { font-size: 16px; font-weight: 600; }
-  .modal-close {
-    width: 32px; height: 32px; border-radius: 8px; border: none;
-    background: #1e1e28; color: #9898b0; cursor: pointer; font-size: 16px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .modal-close:hover { background: #2a2a3a; color: #e8e8f0; }
-  .modal-body { padding: 20px; }
-  .modal-body pre {
-    background: #1e1e28; border: 1px solid #2a2a3a; border-radius: 8px;
-    padding: 16px; font-size: 13px; line-height: 1.7; overflow-x: auto;
-    white-space: pre-wrap; word-break: break-word; color: #c8c8d8;
-  }
-  .modal-body .fm-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .modal-body .fm-item { font-size: 12px; color: #686880; }
-  .modal-body .fm-item strong { color: #9898b0; }
-  .copy-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500;
-    background: #6c5ce7; color: #fff; border: none; cursor: pointer;
-    margin-top: 12px; transition: all .12s;
-  }
-  .copy-btn:hover { background: #7d6ff0; box-shadow: 0 2px 12px rgba(108,92,231,0.3); }
-  
-  @media (max-width: 600px) {
-    .container { padding: 20px 16px; }
-    .stat-card .num { font-size: 22px; }
-    .prompt-item { flex-wrap: wrap; }
-  }
+/* ═══════ Reset & Base ═══════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0e17;
+  --bg2: #111827;
+  --bg3: #1a2332;
+  --card: #1e293b;
+  --card-hover: #273548;
+  --border: #2d3a4d;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --accent: #f59e0b;
+  --accent2: #ef4444;
+  --accent3: #3b82f6;
+  --green: #22c55e;
+  --purple: #a855f7;
+  --cyan: #06b6d4;
+  --radius: 12px;
+  --shadow: 0 4px 24px rgba(0,0,0,.4);
+}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ═══════ Layout ═══════ */
+.container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+/* ═══════ Header ═══════ */
+header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 48px 0 40px;
+  position: relative;
+  overflow: hidden;
+}
+header::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(ellipse at 30% 50%, rgba(245,158,11,.06) 0%, transparent 50%),
+              radial-gradient(ellipse at 70% 50%, rgba(239,68,68,.04) 0%, transparent 50%);
+  pointer-events: none;
+}
+.header-content { position: relative; z-index: 1; }
+.header-top { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.header-icon {
+  width: 48px; height: 48px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+header h1 { font-size: 28px; font-weight: 700; background: linear-gradient(135deg, #fbbf24, #f59e0b, #ef4444); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+header .subtitle { color: var(--text2); font-size: 15px; margin-top: 4px; }
+.header-stats { display: flex; gap: 24px; margin-top: 20px; flex-wrap: wrap; }
+.stat { display: flex; align-items: center; gap: 8px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; }
+.stat .num { font-weight: 700; font-size: 16px; color: var(--accent); }
+.stat-label { color: var(--text3); }
+
+/* ═══════ Controls ═══════ */
+.controls { position: sticky; top: 0; z-index: 100; background: rgba(10,14,23,.95); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 14px 0; }
+.controls-inner { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.controls-inner input {
+  flex: 1; min-width: 200px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; transition: border-color .2s;
+}
+.controls-inner input:focus { border-color: var(--accent); }
+.controls-inner input::placeholder { color: var(--text3); }
+
+/* Category Tabs */
+.cat-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.cat-tab {
+  padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  background: var(--bg3); color: var(--text2); border: 1px solid var(--border);
+  cursor: pointer; transition: all .2s; white-space: nowrap;
+}
+.cat-tab:hover { background: var(--card); color: var(--text); }
+.cat-tab.active { background: linear-gradient(135deg, var(--accent), #d97706); color: #000; border-color: var(--accent); }
+.cat-tab .count { opacity: .6; margin-left: 4px; }
+
+/* ═══════ Prompts Grid ═══════ */
+.prompts-section { padding: 32px 0 60px; }
+.prompts-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+
+/* Prompt Card */
+.prompt-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 24px; transition: all .2s; overflow: hidden;
+}
+.prompt-card:hover { border-color: rgba(245,158,11,.3); box-shadow: 0 4px 20px rgba(0,0,0,.3); }
+.card-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.card-cat-icon { font-size: 20px; flex-shrink: 0; margin-top: 2px; }
+.card-title-group { flex: 1; }
+.card-title { font-size: 18px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.card-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;
+}
+.badge.active { background: rgba(34,197,94,.12); color: var(--green); border: 1px solid rgba(34,197,94,.25); }
+.badge.draft { background: rgba(245,158,11,.12); color: var(--accent); border: 1px solid rgba(245,158,11,.25); }
+.badge.deprecated { background: rgba(239,68,68,.12); color: var(--accent2); border: 1px solid rgba(239,68,68,.25); }
+.badge.tag {
+  background: rgba(59,130,246,.1); color: var(--accent3); border: 1px solid rgba(59,130,246,.2);
+}
+.badge.ai { background: rgba(168,85,247,.1); color: var(--purple); border: 1px solid rgba(168,85,247,.2); }
+.badge.deepseek { background: rgba(6,182,212,.1); color: var(--cyan); border: 1px solid rgba(6,182,212,.2); }
+
+.card-desc { color: var(--text2); font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+.card-detail { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.card-detail.open { display: block; }
+
+/* Prompt Code Block */
+.prompt-block { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 10px 0; position: relative; }
+.prompt-block pre {
+  white-space: pre-wrap; word-break: break-word; overflow-x: auto;
+  font-family: "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  font-size: 13px; line-height: 1.6; color: #d4d4d8;
+}
+.prompt-block .copy-btn {
+  position: absolute; top: 8px; right: 8px;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 10px; font-size: 11px; color: var(--text2); cursor: pointer; transition: all .2s;
+}
+.prompt-block .copy-btn:hover { background: var(--card); color: var(--text); }
+
+/* Parameters Table */
+.param-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+.param-table th { background: var(--bg3); color: var(--accent); padding: 8px 10px; text-align: left; border: 1px solid var(--border); font-weight: 600; }
+.param-table td { padding: 8px 10px; border: 1px solid var(--border); color: var(--text2); }
+.param-table tr:nth-child(even) td { background: rgba(0,0,0,.15); }
+
+/* Expand Button */
+.expand-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 14px; font-size: 13px; color: var(--text2); cursor: pointer; transition: all .2s;
+}
+.expand-btn:hover { background: var(--card-hover); color: var(--text); }
+.expand-btn .arrow { transition: transform .2s; display: inline-block; }
+.expand-btn .arrow.open { transform: rotate(180deg); }
+
+/* Usage Example */
+.example-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin: 10px 0; }
+.example-box .label { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.example-box .content { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+/* Version History */
+.history { margin-top: 12px; }
+.history-item { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; font-size: 13px; }
+.history-ver { color: var(--accent); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.history-msg { color: var(--text3); }
+
+/* ═══════ Empty State ═══════ */
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text3); }
+.empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+.empty-state h3 { color: var(--text2); font-size: 18px; margin-bottom: 8px; }
+.empty-state p { font-size: 14px; }
+
+/* ═══════ Footer ═══════ */
+footer { border-top: 1px solid var(--border); padding: 24px 0; text-align: center; color: var(--text3); font-size: 13px; }
+
+/* ═══════ Toast ═══════ */
+.toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: var(--bg3); border: 1px solid var(--green); color: var(--green);
+  padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; z-index: 999;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ═══════ Responsive ═══════ */
+@media (min-width: 768px) {
+  .prompts-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  header { padding: 32px 0 24px; }
+  header h1 { font-size: 22px; }
+  .header-stats { gap: 10px; }
+  .controls-inner { flex-direction: column; }
+  .controls-inner input { min-width: 100%; }
+  .cat-tabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .prompt-card { padding: 16px; }
+  .card-title { font-size: 16px; }
+}
+
+/* Loading */
+.loading { text-align: center; padding: 60px; color: var(--text3); }
+.loading .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
-<div class="container">
 
-  <!-- Header -->
-  <header>
-    <div class="logo">
-      <h1>🎨 设计四部 · AI 提示词工程库</h1>
-      <p>电商设计团队 · AI 提示词工程化实战体系</p>
+<header>
+  <div class="container header-content">
+    <div class="header-top">
+      <div class="header-icon">🎨</div>
+      <div>
+        <h1>设计四部 · AI 提示词工程库</h1>
+        <div class="subtitle">电商设计团队 — AI 提示词工程化实战体系</div>
+      </div>
     </div>
-    <span class="badge">v1.0</span>
-  </header>
-
-  <!-- Stats -->
-  <div class="stats">
-    <div class="stat-card">
-      <div class="num">1</div>
-      <div class="label">提示词总数</div>
-    </div>
-    <div class="stat-card">
-      <div class="num">6</div>
-      <div class="label">场景分类</div>
-    </div>
-    <div class="stat-card">
-      <div class="num">0</div>
-      <div class="label">可用</div>
-    </div>
+    <div class="header-stats" id="statsBar"></div>
   </div>
+</header>
 
-  <!-- Toolbar -->
-  <div class="toolbar">
-    <input type="text" class="search-box" id="searchBox" placeholder="🔍 搜索提示词名称、标签、描述…" oninput="filterPrompts()">
-    <button class="filter-btn active" onclick="filterByStatus(this, 'all')">全部</button>
-    <button class="filter-btn" onclick="filterByStatus(this, 'active')">✅ 可用</button>
-    <button class="filter-btn" onclick="filterByStatus(this, 'draft')">📝 草稿</button>
-  </div>
-
-  <!-- Categories -->
-  <div id="categories">
-    <div class="cat-card" data-category="01-tiepian">
-      <div class="cat-header" onclick="toggleCat(this)">
-        <span class="icon">🖼️</span>
-        <div>
-          <div class="cat-name">直播间贴片</div>
-          <div class="cat-desc">商品展示卡、促销标签、倒计时、引导关注等直播间视觉贴片</div>
-        </div>
-        <span class="cat-count">0/1</span>
-        <span class="arrow">▼</span>
-      </div>
-      <div class="cat-body">
-        <div class="prompt-item" data-status="draft" onclick="showPrompt('01-tiepian\product-card-template.md')">
-          <div class="info">
-            <div class="title">商品卡贴片 — Midjourney 通用模板 <span style="background:#fdcb6e;color:#000;padding:2px 8px;border-radius:10px;font-size:11px;">📝 草稿</span></div>
-            <div class="desc">商品卡贴片 — Midjourney 通用模板</div>
-          </div>
-          <div class="meta">
-            <span class="tag"></span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="cat-card" data-category="02-product-image">
-      <div class="cat-header" onclick="toggleCat(this)">
-        <span class="icon">📦</span>
-        <div>
-          <div class="cat-name">商品主图/详情图</div>
-          <div class="cat-desc">商品主图、详情页、场景图、白底图等电商商品视觉</div>
-        </div>
-        <span class="cat-count">0/0</span>
-        <span class="arrow">▼</span>
-      </div>
-      <div class="cat-body">
-        <div class="no-prompts">
-          <span class="emoji">📭</span>
-          还没有提示词，等待添加…
-        </div>
-      </div>
-    </div>
-    <div class="cat-card" data-category="03-live-stream-bg">
-      <div class="cat-header" onclick="toggleCat(this)">
-        <span class="icon">🎬</span>
-        <div>
-          <div class="cat-name">直播间背景/场景</div>
-          <div class="cat-desc">直播间背景、场景搭建、虚拟背景等环境视觉</div>
-        </div>
-        <span class="cat-count">0/0</span>
-        <span class="arrow">▼</span>
-      </div>
-      <div class="cat-body">
-        <div class="no-prompts">
-          <span class="emoji">📭</span>
-          还没有提示词，等待添加…
-        </div>
-      </div>
-    </div>
-    <div class="cat-card" data-category="04-social-creative">
-      <div class="cat-header" onclick="toggleCat(this)">
-        <span class="icon">📱</span>
-        <div>
-          <div class="cat-name">社媒素材</div>
-          <div class="cat-desc">抖音/小红书/视频号等社媒平台的创意设计素材</div>
-        </div>
-        <span class="cat-count">0/0</span>
-        <span class="arrow">▼</span>
-      </div>
-      <div class="cat-body">
-        <div class="no-prompts">
-          <span class="emoji">📭</span>
-          还没有提示词，等待添加…
-        </div>
-      </div>
-    </div>
-    <div class="cat-card" data-category="05-brand-visual">
-      <div class="cat-header" onclick="toggleCat(this)">
-        <span class="icon">🎨</span>
-        <div>
-          <div class="cat-name">品牌视觉规范</div>
-          <div class="cat-desc">品牌色、字体、VI 规范等品牌视觉提示词</div>
-        </div>
-        <span class="cat-count">0/0</span>
-        <span class="arrow">▼</span>
-      </div>
-      <div class="cat-body">
-        <div class="no-prompts">
-          <span class="emoji">📭</span>
-          还没有提示词，等待添加…
-        </div>
-      </div>
-    </div>
-    <div class="cat-card" data-category="06-ai-workflow">
-      <div class="cat-header" onclick="toggleCat(this)">
-        <span class="icon">⚡</span>
-        <div>
-          <div class="cat-name">AI工作流</div>
-          <div class="cat-desc">元提示词、工作流组合、批量生成等效率类提示词</div>
-        </div>
-        <span class="cat-count">0/0</span>
-        <span class="arrow">▼</span>
-      </div>
-      <div class="cat-body">
-        <div class="no-prompts">
-          <span class="emoji">📭</span>
-          还没有提示词，等待添加…
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <footer>
-    <p>设计四部 · 更新于 2026-06-17 15:10 · 共 1 个提示词 · 离线工作</p>
-  </footer>
-</div>
-
-<!-- Modal -->
-<div class="modal-overlay" id="modal">
-  <div class="modal">
-    <div class="modal-header">
-      <h2 id="modalTitle">提示词</h2>
-      <button class="modal-close" onclick="closeModal()">✕</button>
-    </div>
-    <div class="modal-body" id="modalBody">
-      <div class="fm-row" id="modalMeta"></div>
-      <pre id="modalContent">加载中…</pre>
-      <button class="copy-btn" onclick="copyPrompt()">📋 复制提示词</button>
-    </div>
+<div class="controls">
+  <div class="container controls-inner">
+    <input type="text" id="searchInput" placeholder="🔍 搜索提示词名称、标签、描述…" oninput="filterPrompts()">
+    <div class="cat-tabs" id="catTabs"></div>
   </div>
 </div>
+
+<section class="prompts-section">
+  <div class="container">
+    <div id="promptsGrid" class="prompts-grid"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    设计四部 · douzai-007/Heng-Open-prompts &nbsp;·&nbsp; CC BY 4.0
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
 
 <script>
-// ==================== 嵌入的提示词数据 ====================
-const PROMPT_DATA = {"01-tiepian\\product-card-template.md": "---\ntitle: \"商品卡贴片 — Midjourney 通用模板\"\ncategory: \"01-tiepian\"\nsubcategory: \"商品展示\"\nauthor: \"设计四部\"\nversion: \"1.0\"\ncreated: \"2026-06-17\"\nstatus: \"draft\"\ntags:\n  - \"贴片\"\n  - \"商品展示\"\n  - \"Midjourney\"\n  - \"通用模板\"\n---\n\n# 商品卡贴片 — Midjourney 通用模板\n\n> 直播间商品展示贴片的 Midjourney 提示词模板，覆盖简约商务、高端质感、促销风格等多种场景。\n\n## 适用场景\n\n抖音直播间商品展示贴片，用于展示商品外观、价格、卖点。可配合后续叠加文字排版使用。\n\n## 输入参数\n\n- **商品名：** `{{product_name}}`\n- **风格：** `{{style}}`（简约商务 / 高端质感 / 潮流时尚 / 科技感 / 国潮风）\n- **主色调：** `{{color}}`\n- **形状：** `{{shape}}`（圆角矩形 / 不规则形状 / 卡片+阴影）\n\n## Prompt\n\n```\nE-commerce livestream product showcase overlay card for \"{{product_name}}\",\nstyle: {{style}}, {{shape}},\ncolor palette: {{color}} with complementary accents,\nclean minimalist layout, product-focused composition,\nsuitable for Douyin/TikTok live shopping stream overlay,\nhigh quality, sharp text, gradient background,\nsoft shadows, professional lighting\n--ar 9:16 --style raw\n```\n\n## 使用示例\n\n**输入：**\n- 商品：冰丝速干T恤\n- 风格：简约商务\n- 色调：#6c5ce7\n- 形状：圆角矩形\n\n**输出：**\n```\nE-commerce livestream product showcase overlay card for \"冰丝速干T恤\",\nstyle: 简约商务, 圆角矩形,\ncolor palette: #6c5ce7 with complementary accents,\nclean minimalist layout, product-focused composition,\nsuitable for Douyin/TikTok live shopping stream overlay,\nhigh quality, sharp text, gradient background,\nsoft shadows, professional lighting\n--ar 9:16 --style raw\n```\n\n## 迭代记录\n\n- **v1.0** (2026-06-17): 初始版本，通用商品卡贴片模板\n"};
+// ═══════════════════════════════════════════════
+// 提示词数据
+// ═══════════════════════════════════════════════
+const CATEGORIES = {
+  '01-tiepian':     { name: '直播间贴片',       icon: '🖼️', color: '#f59e0b', desc: '商品展示卡、促销标签、倒计时、引导关注等' },
+  '02-product-image': { name: '商品主图/详情图', icon: '📦', color: '#3b82f6', desc: '商品主图、详情页、场景图、白底图等' },
+  '03-live-stream-bg': { name: '直播间背景/场景', icon: '🎬', color: '#a855f7', desc: '直播间背景、场景搭建、虚拟背景等' },
+  '04-social-creative': { name: '社媒素材',       icon: '📱', color: '#06b6d4', desc: '抖音/小红书/视频号等社媒创意设计' },
+  '05-brand-visual': { name: '品牌视觉规范',     icon: '🎨', color: '#22c55e', desc: '品牌色、字体、VI 规范等' },
+  '06-ai-workflow':  { name: 'AI 工作流',       icon: '⚡', color: '#ef4444', desc: '元提示词、工作流组合、批量生成等' },
+};
 
-const PROMPTS = [{"title": "商品卡贴片 — Midjourney 通用模板", "file": "product-card-template.md", "path": "01-tiepian\\product-card-template.md", "category": "01-tiepian", "description": "商品卡贴片 — Midjourney 通用模板", "status": "draft", "tags": [""], "author": "设计四部", "version": "1.0", "created": "2026-06-17", "content": "---\ntitle: \"商品卡贴片 — Midjourney 通用模板\"\ncategory: \"01-tiepian\"\nsubcategory: \"商品展示\"\nauthor: \"设计四部\"\nversion: \"1.0\"\ncreated: \"2026-06-17\"\nstatus: \"draft\"\ntags:\n  - \"贴片\"\n  - \"商品展示\"\n  - \"Midjourney\"\n  - \"通用模板\"\n---\n\n# 商品卡贴片 — Midjourney 通用模板\n\n> 直播间商品展示贴片的 Midjourney 提示词模板，覆盖简约商务、高端质感、促销风格等多种场景。\n\n## 适用场景\n\n抖音直播间商品展示贴片，用于展示商品外观、价格、卖点。可配合后续叠加文字排版使用。\n\n## 输入参数\n\n- **商品名：** `{{product_name}}`\n- **风格：** `{{style}}`（简约商务 / 高端质感 / 潮流时尚 / 科技感 / 国潮风）\n- **主色调：** `{{color}}`\n- **形状：** `{{shape}}`（圆角矩形 / 不规则形状 / 卡片+阴影）\n\n## Prompt\n\n```\nE-commerce livestream product showcase overlay card for \"{{product_name}}\",\nstyle: {{style}}, {{shape}},\ncolor palette: {{color}} with complementary accents,\nclean minimalist layout, product-focused composition,\nsuitable for Douyin/TikTok live shopping stream overlay,\nhigh quality, sharp text, gradient background,\nsoft shadows, professional lighting\n--ar 9:16 --style raw\n```\n\n## 使用示例\n\n**输入：**\n- 商品：冰丝速干T恤\n- 风格：简约商务\n- 色调：#6c5ce7\n- 形状：圆角矩形\n\n**输出：**\n```\nE-commerce livestream product showcase overlay card for \"冰丝速干T恤\",\nstyle: 简约商务, 圆角矩形,\ncolor palette: #6c5ce7 with complementary accents,\nclean minimalist layout, product-focused composition,\nsuitable for Douyin/TikTok live shopping stream overlay,\nhigh quality, sharp text, gradient background,\nsoft shadows, professional lighting\n--ar 9:16 --style raw\n```\n\n## 迭代记录\n\n- **v1.0** (2026-06-17): 初始版本，通用商品卡贴片模板\n"}];
+const PROMPTS = [
+  // ═══════ 01 - 直播间贴片 ═══════
+  {
+    id: 'tiepian-product-card-mj',
+    title: '商品卡贴片 — Midjourney 通用模板',
+    category: '01-tiepian',
+    status: 'draft',
+    tags: ['贴片', '商品展示', 'Midjourney', '通用模板'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-17',
+    desc: '直播间商品展示贴片的 Midjourney 提示词模板，覆盖简约商务、高端质感、促销风格等多种场景。',
+    input_params: [
+      { name: 'product_name', label: '商品名', example: '冰丝速干T恤' },
+      { name: 'style', label: '风格', example: '简约商务 / 高端质感 / 潮流时尚 / 科技感 / 国潮风' },
+      { name: 'color', label: '主色调', example: '#6c5ce7' },
+      { name: 'shape', label: '形状', example: '圆角矩形 / 不规则形状 / 卡片+阴影' },
+    ],
+    prompt: `E-commerce livestream product showcase overlay card for "{{product_name}}",
+style: {{style}}, {{shape}},
+color palette: {{color}} with complementary accents,
+clean minimalist layout, product-focused composition,
+suitable for Douyin/TikTok live shopping stream overlay,
+high quality, sharp text, gradient background,
+soft shadows, professional lighting
+--ar 9:16 --style raw`,
+    usage_example: {
+      input: '商品：冰丝速干T恤\n风格：简约商务\n色调：#6c5ce7\n形状：圆角矩形',
+      output: 'E-commerce livestream product showcase overlay card for "冰丝速干T恤",\nstyle: 简约商务, 圆角矩形,\ncolor palette: #6c5ce7 with complementary accents,\nclean minimalist layout, product-focused composition,\nsuitable for Douyin/TikTok live shopping stream overlay,\nhigh quality, sharp text, gradient background,\nsoft shadows, professional lighting\n--ar 9:16 --style raw'
+    },
+    history: [
+      { ver: 'v1.0', msg: '初始版本，通用商品卡贴片模板', date: '2026-06-17' }
+    ]
+  },
+  {
+    id: 'tiepian-price-card',
+    title: '促销价格标签 — 优惠信息卡片',
+    category: '01-tiepian',
+    status: 'draft',
+    tags: ['贴片', '促销', '价格', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '生成直播间的促销价格标签贴片，突出原价vs现价对比、优惠力度、限时折扣信息。',
+    input_params: [
+      { name: 'product', label: '商品名称', example: '冰丝凉席三件套' },
+      { name: 'original_price', label: '原价', example: '199' },
+      { name: 'current_price', label: '现价/活动价', example: '89' },
+      { name: 'discount', label: '优惠机制', example: '拍一发三 / 领券减50' },
+      { name: 'style', label: '风格', example: '大促冲量 / 清仓特卖 / 新品首发' },
+    ],
+    prompt: `请为抖音电商直播间设计一张促销价格标签贴片。
 
-function toggleCat(header) {
-  const body = header.nextElementSibling;
-  const arrow = header.querySelector('.arrow');
-  body.classList.toggle('collapsed');
-  arrow.classList.toggle('open');
+商品：{{product}}
+原价：¥{{original_price}}
+现价：¥{{current_price}}
+优惠机制：{{discount}}
+风格：{{style}}
+
+设计要点：
+1. 价格数字占画面50%以上面积，现价用 红/橙/黄 色系
+2. 原价用灰色+删除线，字号为现价的1/3
+3. 优惠力度标签用对比色（如绿底白字或红底金字）
+4. 加入「限时」「仅限今日」等紧迫感tag
+5. 竖版9:16排版，视觉重心在价格数字上
+6. 避免过于复杂的背景，保持信息的清晰可读性`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，促销价格标签模板', date: '2026-06-23' }
+    ]
+  },
+  {
+    id: 'tiepian-countdown',
+    title: '限时限量倒计时组件',
+    category: '01-tiepian',
+    status: 'draft',
+    tags: ['贴片', '倒计时', '紧迫感', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '直播间的限时限量倒计时贴片，包含倒计时数字、库存进度条、紧迫感文案，适用于秒杀/限时优惠场景。',
+    input_params: [
+      { name: 'product', label: '商品名称', example: '胶原蛋白面膜' },
+      { name: 'time_left', label: '剩余时间', example: '12分34秒' },
+      { name: 'stock', label: '剩余库存', example: '57件' },
+      { name: 'style', label: '氛围风格', example: '秒杀/闪购/限量' },
+    ],
+    prompt: `生成抖音直播间限时限量倒计时贴片设计提示词。
+
+商品：{{product}}
+剩余时间：{{time_left}}
+剩余库存：{{stock}}
+氛围风格：{{style}}
+
+设计要求：
+1. 倒计时数字用等宽粗体（DIN Pro/Bebas），字号≥100px
+2. 进度条占画面宽度1/3~1/2，颜色渐变（绿→黄→红）
+3. 库存数字标红加粗，格式「仅剩XX件」
+4. 加入「手慢无」「抢到就是赚到」等紧迫感文字
+5. 颜色搭配：深色底/半透明底 + 亮色文字（红+黄+白）
+6. 动效描述：数字秒闪 + 进度条脉冲 + 整体呼吸动画
+7. 竖屏9:16，信息位于画面下半部分`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，倒计时组件模板', date: '2026-06-23' }
+    ]
+  },
+  {
+    id: 'tiepian-cta-guide',
+    title: '互动引导贴 — 关注/加粉/评论',
+    category: '01-tiepian',
+    status: 'draft',
+    tags: ['贴片', '互动引导', '加粉', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '直播间互动引导贴片，引导用户关注/加粉丝群/评论口令/点赞，提升直播间互动率。',
+    input_params: [
+      { name: 'action', label: '引导动作', example: '关注 / 加入粉丝群 / 评论指定内容 / 点赞' },
+      { name: 'incentive', label: '激励话术', example: '关注领取5元券 / 评论抽奖送XX' },
+      { name: 'platform_style', label: '平台风格', example: '抖音风 / 小红书风' },
+    ],
+    prompt: `抖音直播间互动引导贴片设计。
+
+引导动作：{{action}}
+激励话术：{{incentive}}
+风格：{{platform_style}}
+
+设计要求：
+1. 视觉层级：箭头/手指图标 > 激励话术 > 动作按钮
+2. 加入视觉动效提示（呼吸箭头、跳动圆点）
+3. 颜色用品牌色或对比色，要能在画面中「跳出来」
+4. 信息密度低，大字+大图标，一目了然
+5. 按钮区域采用模拟「可点击」的视觉效果（圆角、渐变、投影）
+6. 尺寸安全：保持在安全区内（居中900×1600px）
+7. 若为「评论口令」类型，口令文字加大加粗，加边框突出`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，互动引导模板', date: '2026-06-23' }
+    ]
+  },
+  {
+    id: 'tiepian-trust-badge',
+    title: '信任背书 — 好评/销量/认证标签',
+    category: '01-tiepian',
+    status: 'draft',
+    tags: ['贴片', '信任背书', '转化', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '直播间信任背书贴片，展示好评截图、销量数据、正品认证等，降低用户决策顾虑、提升转化率。',
+    input_params: [
+      { name: 'trust_type', label: '背书类型', example: '好评数据 / 销量数据 / 正品认证 / 达人推荐' },
+      { name: 'data', label: '具体数据', example: '累计售出10万+ / 好评率99%' },
+      { name: 'source', label: '来源', example: '天猫旗舰店 / 抖音精选联盟' },
+      { name: 'style', label: '风格', example: '权威正式 / 亲切真实' },
+    ],
+    prompt: `为抖音直播间设计信任背书贴片。
+
+背书类型：{{trust_type}}
+数据/内容：{{data}}
+来源：{{source}}
+风格：{{style}}
+
+设计要求：
+1. 数据数字放大加粗，用品牌色或金色突出
+2. 加入虚拟奖章/认证图标增加权威感
+3. 好评类型的：3-5条简短好评轮播，每条≤15字
+4. 销量类型的：进度条形式展示「已售/总量」，配合「XX人已买」
+5. 认证类型的：加入官方认证标志/质检报告标签
+6. 整体色调偏信任感（蓝/绿/金色系）
+7. 信息清晰直白，避免花哨装饰影响数据可读性`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，信任背书模板', date: '2026-06-23' }
+    ]
+  },
+  {
+    id: 'tiepian-benefit-slogan',
+    title: '利益点标语 — 滚动促销话术',
+    category: '01-tiepian',
+    status: 'draft',
+    tags: ['贴片', '利益点', '标语', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '直播间滚动使用的利益点标语贴片，用于刺激用户下单冲动，如「买一送一」「限量赠品」「仅此一场」等。',
+    input_params: [
+      { name: 'benefit', label: '利益点', example: '买一送一 / 下单加赠XX / 前100名特价' },
+      { name: 'product', label: '关联商品', example: 'XXX精华液' },
+      { name: 'tone', label: '语气风格', example: '直白冲击 / 幽默互动 / 紧迫倒计时' },
+    ],
+    prompt: `生成抖音直播间利益点标语贴片。
+
+利益点：{{benefit}}
+关联商品：{{product}}
+语气风格：{{tone}}
+
+设计要求：
+1. 标语文字≤15字，一句话讲完核心利益
+2. 关键数字放大150%，颜色用红/金色
+3. 背景用半透明磨砂黑色或品牌色渐变
+4. 单行大字排版，不要分多行
+5. 动效：淡入→停留3秒→淡出，循环轮播
+6. 可以配合emoji增强表达（🎁🔥💰）
+7. 竖屏9:16，占据画面下部1/4区域`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，利益点标语模板', date: '2026-06-23' }
+    ]
+  },
+
+  // ═══════ 04 - 社媒素材 ═══════
+  {
+    id: 'social-douyin-title',
+    title: '抖音短视频封面标题贴片',
+    category: '04-social-creative',
+    status: 'draft',
+    tags: ['抖音', '封面', '标题', '短视频', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '抖音短视频封面图的标题贴片提示词，用于产品种草/测评/开箱类短视频封面，提升点击率。',
+    input_params: [
+      { name: 'product', label: '产品/主题', example: '平价遮瑕测评' },
+      { name: 'tone', label: '语气风格', example: '种草 / 测评 / 教程 / 开箱' },
+      { name: 'audience', label: '目标人群', example: '学生党 / 宝妈 / 职场女性' },
+    ],
+    prompt: `为抖音短视频生成封面标题贴片。
+
+主题：{{product}}
+风格：{{tone}}
+目标人群：{{audience}}
+
+设计要点：
+1. 标题≤15个字，大字居中，字体用加粗黑体
+2. 信息层次：核心标题（大）> 副标题/标签（小）
+3. 颜色用高对比：黄底黑字 或 白底+描边黑字
+4. 加入吸引点击的悬念/数字元素（如「3款」「99%人不知道」）
+5. 封面整体留30%空白区域给视频画面内容
+6. 竖屏9:16，标题位于画面中下方1/3处`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，抖音封面标题模板', date: '2026-06-23' }
+    ]
+  },
+  {
+    id: 'social-xiaohongshu-cover',
+    title: '小红书封面图文标题',
+    category: '04-social-creative',
+    status: 'draft',
+    tags: ['小红书', '封面', '标题', '图文', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '小红书笔记封面的标题贴片提示词，适用于产品种草/合集/对比类笔记，提升笔记点击率。',
+    input_params: [
+      { name: 'topic', label: '笔记主题', example: '油皮夏日护肤流程' },
+      { name: 'format', label: '格式', example: '合集 / 对比 / 教程 / 清单' },
+      { name: 'vibe', label: '氛围感', example: '奶油暖调 / 干净清爽 / 高级冷淡' },
+    ],
+    prompt: `小红书封面标题贴片设计。
+
+笔记主题：{{topic}}
+格式：{{format}}
+氛围感：{{vibe}}
+
+设计要求：
+1. 小红书风格：干净、留白多、排版精致
+2. 标题≤20字，用可爱/圆体字型（如站酷快乐体）
+3. 善用数字和emoji（📌✨💡）
+4. 颜色柔和：莫兰迪色系/奶油色系，不超过3种颜色
+5. 加入「合集」「必看」「干货」等标签pill
+6. 封面比例3:4，标题居中或略微上偏
+7. 封面整体有「翻下去的冲动」`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，小红书封面标题模板', date: '2026-06-23' }
+    ]
+  },
+
+  // ═══════ 05 - 品牌视觉规范 ═══════
+  {
+    id: 'brand-vi-guide',
+    title: '品牌VI应用 — 贴片色系统一',
+    category: '05-brand-visual',
+    status: 'draft',
+    tags: ['品牌', 'VI', '配色', '规范', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '将品牌VI色系统一应用到直播贴片设计的提示词，确保所有贴片在视觉上保持一致性和品牌识别度。',
+    input_params: [
+      { name: 'brand', label: '品牌名称', example: 'XX护肤' },
+      { name: 'primary_color', label: '主色', example: '#6c5ce7' },
+      { name: 'secondary_color', label: '辅助色', example: '#a29bfe' },
+      { name: 'accent_color', label: '强调色', example: '#fd79a8' },
+      { name: 'style', label: '品牌调性', example: '高端专业 / 亲民活力 / 科技感' },
+    ],
+    prompt: `为{{brand}}品牌生成直播贴片的VI色系应用方案。
+
+品牌：{{brand}}
+主色：{{primary_color}}
+辅助色：{{secondary_color}}
+强调色：{{accent_color}}
+品牌调性：{{style}}
+
+输出格式：
+
+【色彩分配】
+- 背景/主区域：主色（60%）
+- 标签/强调元素：强调色（20%）
+- 辅助信息/装饰：辅助色（15%）
+- 文字：白/黑（5%）
+
+【贴片类型×配色】
+1. 主推品信息卡：主色为底 + 白色文字 + 强调色标签
+2. 价格标签：强调色为底 + 白色价格数字
+3. 倒计时：辅助色渐变 + 强调色数字
+4. 信任背书：主色+半透明白底
+
+【执行原则】
+- 同一品牌所有贴片保持统一的圆角/阴影/字体规范
+- 品牌Logo固定位置（左上或右下，10%不透明度）
+- 遵循抖音9:16竖屏安全区规范`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，品牌VI应用模板', date: '2026-06-23' }
+    ]
+  },
+
+  // ═══════ 06 - AI 工作流 ═══════
+  {
+    id: 'workflow-batch-generate',
+    title: '批量贴片生成工作流 — 运营→设计→输出',
+    category: '06-ai-workflow',
+    status: 'draft',
+    tags: ['工作流', '批量', '自动化', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: '从运营排品表到批量贴片输出的完整AI工作流，串联文案生成→设计提示词→批量输出，一站式提效。',
+    input_params: [
+      { name: 'product_list', label: '排品列表', example: '见下方示例格式' },
+      { name: 'brand_style', label: '品牌风格', example: '简约冰丝风 / 国潮风 / 科技数码风' },
+      { name: 'price_strategy', label: '价格策略', example: '全场5折 / 满199减50 / 买一送一' },
+    ],
+    prompt: `你是一个抖音电商贴片批量生产AI工作流。
+
+排品列表：
+{{product_list}}
+
+品牌风格：{{brand_style}}
+价格策略：{{price_strategy}}
+
+请按以下步骤输出：
+
+【步骤1】为每个品生成3条利益点标语（每条≤12字）
+【步骤2】为每个品生成价格标签设计提示词
+【步骤3】为每个品生成主推品信息卡设计提示词
+【步骤4】输出完整的贴片清单，格式如下：
+
+---
+品名：XXX
+- 利益点标语：[标语1] / [标语2] / [标语3]
+- 价格标签：[提示词]
+- 主推品卡：[提示词]
+---
+
+要求：
+- 保证同一品牌下所有提示词的视觉一致性
+- 所有提示词标注使用的AI工具（Midjourney / DeepSeek / 即梦）
+- 输出结果可供设计师直接使用`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，批量工作流模板', date: '2026-06-23' }
+    ]
+  },
+  {
+    id: 'workflow-prompt-review',
+    title: '提示词质量审核清单 — Prompt Review',
+    category: '06-ai-workflow',
+    status: 'draft',
+    tags: ['工作流', '审核', '质量', 'DeepSeek'],
+    author: '设计四部',
+    version: '1.0',
+    created: '2026-06-23',
+    desc: 'AI提示词质量的审核检查清单，确保每个提示词具备可复用性、可维护性和输出稳定性，适用于团队协作场景。',
+    input_params: [
+      { name: 'prompt_text', label: '待审核提示词', example: '粘贴需要审核的提示词全文' },
+      { name: 'tool', label: '目标AI工具', example: 'Midjourney / DeepSeek / 即梦 / ComfyUI' },
+      { name: 'scene', label: '应用场景', example: '直播间贴片 / 商品主图 / 社媒素材' },
+    ],
+    prompt: `请对以下AI提示词进行质量审核。
+
+待审核提示词：
+{{prompt_text}}
+
+目标工具：{{tool}}
+应用场景：{{scene}}
+
+请逐项检查并打分（1-5分）：
+
+【必检项】
+□ 1. 变量可替换：是否有{{变量}}或[占位符]？  —— 可复用性基础
+□ 2. 参数明确：输入参数是否有取值范围/示例？ —— 降低使用门槛
+□ 3. 输出可控：是否有明确的比例/尺寸/质量要求？ —— 保证输出稳定性
+□ 4. 场景匹配：提示词是否明确针对抖音/直播场景？ —— 不是通用提示词
+□ 5. 语言正确：中英文混写是否正确？专属名词拼写？ —— 避免翻车
+
+【加分项】
+□ 6. 使用示例：是否提供输入→输出示例？ —— 快速上手
+□ 7. 迭代记录：是否有版本变更记录？ —— 可维护
+□ 8. 边界说明：什么情况下这个提示词会失效？ —— 预期管理
+
+输出格式：
+总分：X/40（必检项最高25分，加分项最高15分）
+通过/需要修改/不通过
+逐项评价及修改建议。`,
+    history: [
+      { ver: 'v1.0', msg: '初始版本，提示词审核清单', date: '2026-06-23' }
+    ]
+  },
+];
+
+// ═══════════════════════════════════════════════
+// 渲染逻辑
+// ═══════════════════════════════════════════════
+let activeCategory = 'all';
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function copyPrompt(id) {
+  const p = PROMPTS.find(x => x.id === id);
+  if (!p) return;
+  navigator.clipboard.writeText(p.prompt).then(() => {
+    showToast('✅ 提示词已复制到剪贴板');
+  }).catch(() => {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = p.prompt;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('✅ 提示词已复制到剪贴板');
+  });
+}
+
+function toggleDetail(id) {
+  const el = document.getElementById('detail-' + id);
+  const arrow = document.querySelector(`[data-arrow="${id}"]`);
+  if (el && arrow) {
+    el.classList.toggle('open');
+    arrow.classList.toggle('open');
+  }
+}
+
+function renderStats() {
+  const total = PROMPTS.length;
+  const active = PROMPTS.filter(p => p.status === 'active').length;
+  const drafts = PROMPTS.filter(p => p.status === 'draft').length;
+  const cats = new Set(PROMPTS.map(p => p.category)).size;
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat"><span class="num">${total}</span> <span class="stat-label">总提示词</span></div>
+    <div class="stat"><span class="num" style="color:var(--green)">${active}</span> <span class="stat-label">可用</span></div>
+    <div class="stat"><span class="num" style="color:var(--accent)">${drafts}</span> <span class="stat-label">草稿</span></div>
+    <div class="stat"><span class="num" style="color:var(--cyan)">${cats}</span> <span class="stat-label">分类</span></div>
+  `;
+}
+
+function renderCategoryTabs() {
+  let html = '<div class="cat-tab active" data-cat="all" onclick="setCategory(\'all\')">🏠 全部 <span class="count">(' + PROMPTS.length + ')</span></div>';
+  for (const [key, cat] of Object.entries(CATEGORIES)) {
+    const count = PROMPTS.filter(p => p.category === key).length;
+    if (count === 0) continue;
+    html += `<div class="cat-tab" data-cat="${key}" onclick="setCategory('${key}')">${cat.icon} ${cat.name} <span class="count">(${count})</span></div>`;
+  }
+  document.getElementById('catTabs').innerHTML = html;
+}
+
+function setCategory(cat) {
+  activeCategory = cat;
+  document.querySelectorAll('.cat-tab').forEach(el => {
+    el.classList.toggle('active', el.dataset.cat === cat);
+  });
+  filterPrompts();
+}
+
+function getCatInfo(key) {
+  return CATEGORIES[key] || { name: key, icon: '📄', color: '#94a3b8', desc: '' };
 }
 
 function filterPrompts() {
-  const q = document.getElementById('searchBox').value.toLowerCase();
-  document.querySelectorAll('.prompt-item').forEach(item => {
-    const title = item.querySelector('.title')?.textContent?.toLowerCase() || '';
-    const desc = item.querySelector('.desc')?.textContent?.toLowerCase() || '';
-    item.style.display = (title.includes(q) || desc.includes(q)) ? '' : 'none';
-  });
-  document.querySelectorAll('.cat-card').forEach(cat => {
-    const visible = [...cat.querySelectorAll('.prompt-item')].some(p => p.style.display !== 'none');
-    cat.style.display = visible ? '' : 'none';
-  });
-}
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const grid = document.getElementById('promptsGrid');
 
-function filterByStatus(btn, status) {
-  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  document.querySelectorAll('.prompt-item').forEach(item => {
-    if (status === 'all') { item.style.display = ''; return; }
-    item.style.display = item.dataset.status === status ? '' : 'none';
-  });
-  document.querySelectorAll('.cat-card').forEach(cat => {
-    const visible = [...cat.querySelectorAll('.prompt-item')].some(p => p.style.display !== 'none');
-    cat.style.display = visible ? '' : 'none';
-  });
-}
+  let filtered = PROMPTS;
 
-function showPrompt(path) {
-  document.getElementById('modal').classList.add('show');
-  
-  const p = PROMPTS.find(x => x.path === path);
-  document.getElementById('modalTitle').textContent = p ? p.title : '提示词';
-  
-  if (p) {
-    let meta = '';
-    if (p.author) meta += '<span class="fm-item"><strong>作者</strong> ' + p.author + '</span>';
-    if (p.version) meta += '<span class="fm-item"><strong>版本</strong> ' + p.version + '</span>';
-    if (p.created) meta += '<span class="fm-item"><strong>创建</strong> ' + p.created + '</span>';
-    document.getElementById('modalMeta').innerHTML = meta;
+  // Category filter
+  if (activeCategory !== 'all') {
+    filtered = filtered.filter(p => p.category === activeCategory);
   }
-  
-  // Load from embedded data (offline-capable)
-  const text = PROMPT_DATA[path] || '// 提示词内容未嵌入
-// 请重新运行生成脚本';
-  const parts = text.split('## Prompt');
-  const promptText = parts.length > 1 ? '## Prompt' + parts[1] : text;
-  document.getElementById('modalContent').textContent = promptText;
+
+  // Search filter
+  if (q) {
+    filtered = filtered.filter(p =>
+      p.title.toLowerCase().includes(q) ||
+      p.desc.toLowerCase().includes(q) ||
+      p.tags.some(t => t.toLowerCase().includes(q)) ||
+      (p.category && CATEGORIES[p.category]?.name.toLowerCase().includes(q))
+    );
+  }
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><h3>未找到匹配的提示词</h3><p>试试其他关键词或分类</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(p => {
+    const cat = getCatInfo(p.category);
+    const statusLabel = { active: '✅ 可用', draft: '📝 草稿', deprecated: '🗑️ 已废弃' }[p.status] || p.status;
+    const statusCls = p.status === 'active' ? 'active' : p.status === 'draft' ? 'draft' : 'deprecated';
+
+    const paramRows = p.input_params ? p.input_params.map(pp => `
+      <tr><td><code>{{${pp.name}}}</code></td><td>${pp.label}</td><td>${pp.example}</td></tr>
+    `).join('') : '';
+
+    const historyRows = p.history ? p.history.map(h => `
+      <div class="history-item"><span class="history-ver">${h.ver}</span><span class="history-msg">${h.msg} · ${h.date}</span></div>
+    `).join('') : '';
+
+    const exampleHtml = p.usage_example ? `
+      <div class="example-box">
+        <div class="label">📥 输入示例</div>
+        <div class="content"><pre style="font-family:inherit;white-space:pre-wrap;margin:0;">${p.usage_example.input}</pre></div>
+        <div class="label" style="margin-top:10px;">📤 输出示例</div>
+        <div class="content"><pre style="font-family:inherit;white-space:pre-wrap;margin:0;">${p.usage_example.output}</pre></div>
+      </div>
+    ` : '';
+
+    return `
+      <div class="prompt-card" data-category="${p.category}">
+        <div class="card-header">
+          <div class="card-cat-icon">${cat.icon}</div>
+          <div class="card-title-group">
+            <div class="card-title">${p.title}</div>
+            <div class="card-meta">
+              <span class="badge ${statusCls}">${statusLabel}</span>
+              <span class="badge tag" style="background:rgba(148,163,184,.1);color:${cat.color};border-color:${cat.color}33">${cat.name}</span>
+              <span class="badge tag">v${p.version}</span>
+              ${p.tags.map(t => `<span class="badge tag">#${t}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="card-desc">${p.desc}</div>
+
+        <button class="expand-btn" onclick="toggleDetail('${p.id}')">
+          📖 查看完整提示词 <span class="arrow" data-arrow="${p.id}">▼</span>
+        </button>
+
+        <div class="card-detail" id="detail-${p.id}">
+          <div class="prompt-block">
+            <button class="copy-btn" onclick="copyPrompt('${p.id}')">📋 复制</button>
+            <pre>${p.prompt}</pre>
+          </div>
+
+          ${p.input_params ? `
+            <h4 style="margin-top:14px;margin-bottom:6px;font-size:14px;color:var(--text2);">📌 参数说明</h4>
+            <table class="param-table">
+              <thead><tr><th>参数</th><th>说明</th><th>示例</th></tr></thead>
+              <tbody>${paramRows}</tbody>
+            </table>
+          ` : ''}
+
+          ${exampleHtml}
+
+          ${p.history ? `
+            <div class="history">
+              <h4 style="font-size:14px;color:var(--text2);margin-bottom:4px;">📋 迭代记录</h4>
+              ${historyRows}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
-function closeModal() {
-  document.getElementById('modal').classList.remove('show');
-}
+// ═══════ Init ═══════
+document.addEventListener('DOMContentLoaded', () => {
+  renderStats();
+  renderCategoryTabs();
+  filterPrompts();
 
-function copyPrompt() {
-  const text = document.getElementById('modalContent').textContent;
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = document.querySelector('.copy-btn');
-    btn.textContent = '✅ 已复制';
-    setTimeout(() => btn.innerHTML = '📋 复制提示词', 2000);
+  // Enter key in search
+  document.getElementById('searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') filterPrompts();
   });
-}
-
-document.getElementById('modal').addEventListener('click', function(e) {
-  if (e.target === this) closeModal();
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeModal();
 });
 </script>
 </body>
